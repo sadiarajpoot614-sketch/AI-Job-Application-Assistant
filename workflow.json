@@ -1,0 +1,279 @@
+{
+  "name": "AI Job Application Assistant",
+  "nodes": [
+    {
+      "name": "Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "AI Job Application Assistant",
+        "formDescription": "Apni skills aur job ki details likhein",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Skills",
+              "fieldType": "textarea",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Experience",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Job Description",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000000004",
+      "webhookId": "b2-job-form"
+    },
+    {
+      "name": "Check Match",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Compare the candidate with the job. Reply with ONLY a number from 0 to 100 showing how well they match.\nSkills: {{ $('Form').item.json['Skills'] }}\nExperience: {{ $('Form').item.json['Experience'] || 'Fresher' }}\nJob description: {{ $('Form').item.json['Job Description'] }}"
+      },
+      "id": "b2000000-0000-4000-8000-000000001831"
+    },
+    {
+      "name": "Get Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const found = String($input.first().json.text).match(/\\d+/);\nif (!found) throw new Error('AI did not return a score');\nreturn [{ json: { score: Math.min(100, Number(found[0])) } }];"
+      },
+      "id": "b2000000-0000-4000-8000-000000003789"
+    },
+    {
+      "name": "Good Match?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000005611"
+    },
+    {
+      "name": "Application Kit",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1060,
+        -140
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write 1) a short cover letter and 2) five likely interview questions with short sample answers. Use only the details given, do not invent experience. Simple English, plain text.\nName: {{ $('Form').item.json['Name'] }}\nSkills: {{ $('Form').item.json['Skills'] }}\nExperience: {{ $('Form').item.json['Experience'] || 'Fresher' }}\nJob description: {{ $('Form').item.json['Job Description'] }}"
+      },
+      "id": "b2000000-0000-4000-8000-000000005615"
+    },
+    {
+      "name": "Learning Plan",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1060,
+        140
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=List the missing skills for this job and give a simple 4 week learning plan. Simple English, plain text.\nSkills: {{ $('Form').item.json['Skills'] }}\nExperience: {{ $('Form').item.json['Experience'] || 'Fresher' }}\nJob description: {{ $('Form').item.json['Job Description'] }}"
+      },
+      "id": "b2000000-0000-4000-8000-000000009253"
+    },
+    {
+      "name": "Show Kit",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        -140
+      ],
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "=Good match: {{ $('Get Score').item.json.score }}%",
+        "completionMessage": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000007988",
+      "webhookId": "b2-show-kit"
+    },
+    {
+      "name": "Show Plan",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        140
+      ],
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "=Match: {{ $('Get Score').item.json.score }}%",
+        "completionMessage": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000011629",
+      "webhookId": "b2-show-plan"
+    },
+    {
+      "name": "Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        660,
+        360
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000009312"
+    }
+  ],
+  "connections": {
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "Check Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Match": {
+      "main": [
+        [
+          {
+            "node": "Get Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Score": {
+      "main": [
+        [
+          {
+            "node": "Good Match?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Application Kit": {
+      "main": [
+        [
+          {
+            "node": "Show Kit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Learning Plan": {
+      "main": [
+        [
+          {
+            "node": "Show Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Good Match?": {
+      "main": [
+        [
+          {
+            "node": "Application Kit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Learning Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Check Match",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Application Kit",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Learning Plan",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
